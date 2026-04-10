@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APC AI上流工程支援 — 統合PoC</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg: #07090f;
+  --surface: #0f1623;
+  --surface2: #161f30;
+  --surface3: #1c2a40;
+  --border: rgba(99,179,237,0.12);
+  --border2: rgba(99,179,237,0.22);
+  --text: #e2e8f0;
+  --text-muted: #4a5568;
+  --text-dim: #8899aa;
+  --accent: #3b82f6;
+  --accent2: #06b6d4;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --purple: #8b5cf6;
+  --teal: #0d9488;
+  --step-colors: #3b82f6, #8b5cf6, #0d9488, #f59e0b;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(59,130,246,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59,130,246,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none; z-index: 0;
+}
+
+/* ── Header ── */
+.header {
+  position: relative; z-index: 20;
+  background: rgba(7,9,15,0.96);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px; height: 56px;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-mark {
+  width: 30px; height: 30px;
+  background: linear-gradient(135deg, #3b82f6, #06b6d4);
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: white;
+}
+.logo-title { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+.logo-sub { font-size: 10px; color: var(--text-muted); font-family: 'DM Mono', monospace; }
+
+.header-right { display: flex; align-items: center; gap: 8px; }
+
+.api-badge {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px;
+  background: rgba(16,185,129,0.1);
+  border: 1px solid rgba(16,185,129,0.25);
+  border-radius: 20px;
+  font-size: 11px; color: var(--success);
+  font-family: 'DM Mono', monospace;
+  cursor: pointer;
+}
+.api-badge.inactive {
+  background: rgba(239,68,68,0.1);
+  border-color: rgba(239,68,68,0.25);
+  color: #fca5a5;
+}
+.api-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ── Layout ── */
+.layout {
+  flex: 1; display: flex;
+  position: relative; z-index: 1;
+  overflow: hidden;
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 220px; flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  background: rgba(15,22,35,0.7);
+  display: flex; flex-direction: column;
+  padding: 16px 12px;
+  gap: 4px;
+}
+
+.sidebar-label {
+  font-size: 9px; font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  font-family: 'DM Mono', monospace;
+  padding: 0 8px; margin-bottom: 6px; margin-top: 4px;
+}
+
+.step-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 10px; border-radius: 8px;
+  cursor: pointer; transition: all 0.2s;
+  border: 1px solid transparent;
+  position: relative;
+}
+.step-item:hover { background: rgba(59,130,246,0.06); }
+.step-item.active {
+  background: rgba(59,130,246,0.1);
+  border-color: rgba(59,130,246,0.2);
+}
+.step-item.done .step-icon { background: rgba(16,185,129,0.2); border-color: rgba(16,185,129,0.4); color: var(--success); }
+.step-item.locked { opacity: 0.4; cursor: not-allowed; }
+
+.step-icon {
+  width: 28px; height: 28px; flex-shrink: 0;
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  transition: all 0.2s;
+}
+
+.step-item.active .step-icon {
+  background: rgba(59,130,246,0.2);
+  border-color: rgba(59,130,246,0.4);
+  color: var(--accent);
+}
+
+.step-info { flex: 1; min-width: 0; }
+.step-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-status { font-size: 10px; color: var(--text-muted); font-family: 'DM Mono', monospace; margin-top: 1px; }
+.step-item.done .step-status { color: var(--success); }
+
+.step-connector {
+  width: 1px; height: 12px;
+  background: var(--border);
+  margin-left: 22px;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 10px 8px;
+  border-top: 1px solid var(--border);
+}
+
+.progress-label {
+  display: flex; justify-content: space-between;
+  font-size: 10px; color: var(--text-muted); margin-bottom: 6px;
+  font-family: 'DM Mono', monospace;
+}
+.progress-bar { height: 3px; background: var(--surface3); border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; transition: width 0.5s ease; }
+
+/* ── Main content ── */
+.content {
+  flex: 1; display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+/* Step header */
+.step-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(7,9,15,0.5);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.step-header-left { display: flex; align-items: center; gap: 12px; }
+.step-num { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--text-muted); }
+.step-title { font-size: 16px; font-weight: 700; }
+.step-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.step-header-right { display: flex; gap: 8px; }
+
+.btn {
+  padding: 7px 14px; border-radius: 7px; font-size: 12px;
+  font-family: 'Noto Sans JP', sans-serif;
+  cursor: pointer; transition: all 0.15s;
+  border: 1px solid var(--border);
+  background: transparent; color: var(--text-dim);
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-color: transparent; color: white; font-weight: 500;
+}
+.btn.primary:hover { opacity: 0.88; }
+.btn.success {
+  background: rgba(16,185,129,0.15);
+  border-color: rgba(16,185,129,0.3); color: var(--success);
+}
+.btn.success:hover { background: rgba(16,185,129,0.25); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Step body */
+.step-body {
+  flex: 1; display: flex;
+  overflow: hidden;
+}
+
+/* ── STEP PANELS ── */
+.panel {
+  display: none; flex: 1;
+  flex-direction: column; overflow: hidden;
+}
+.panel.active { display: flex; }
+
+/* Split layout */
+.split { display: flex; flex: 1; overflow: hidden; }
+.split-left {
+  width: 300px; flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  background: rgba(15,22,35,0.5);
+  overflow-y: auto; padding: 20px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.split-right {
+  flex: 1; overflow-y: auto; padding: 20px 24px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.split-right::-webkit-scrollbar { width: 4px; }
+.split-right::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* Form elements */
+.field-label { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; display: block; }
+.panel-section-label {
+  font-size: 9px; font-weight: 500; color: var(--text-muted);
+  letter-spacing: 0.1em; text-transform: uppercase;
+  font-family: 'DM Mono', monospace; margin-bottom: 8px;
+}
+
+.input, .select, .textarea {
+  width: 100%; background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 7px;
+  padding: 9px 12px; color: var(--text); font-size: 13px;
+  font-family: 'Noto Sans JP', sans-serif; outline: none;
+  transition: border-color 0.2s;
+}
+.input:focus, .select:focus, .textarea:focus { border-color: rgba(59,130,246,0.45); }
+.textarea { resize: vertical; line-height: 1.7; }
+.select option { background: var(--surface); }
+
+.action-btn {
+  width: 100%; padding: 12px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none; border-radius: 8px; color: white;
+  font-size: 13px; font-weight: 500;
+  font-family: 'Noto Sans JP', sans-serif;
+  cursor: pointer; transition: opacity 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.action-btn:hover { opacity: 0.88; }
+.action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.action-btn.purple { background: linear-gradient(135deg, var(--purple), var(--accent)); }
+.action-btn.teal { background: linear-gradient(135deg, var(--teal), var(--accent2)); }
+.action-btn.amber { background: linear-gradient(135deg, #d97706, var(--warning)); }
+
+/* Drop zone */
+.drop-zone {
+  border: 2px dashed var(--border); border-radius: 9px;
+  padding: 18px; text-align: center; cursor: pointer;
+  transition: all 0.2s; background: var(--surface2);
+}
+.drop-zone:hover, .drop-zone.over { border-color: var(--accent); background: rgba(59,130,246,0.07); }
+.drop-zone.loaded { border-color: var(--success); background: rgba(16,185,129,0.07); }
+.drop-zone-icon { font-size: 24px; margin-bottom: 6px; }
+.drop-zone-text { font-size: 12px; color: var(--text-dim); }
+.drop-zone-sub { font-size: 10px; color: var(--text-muted); margin-top: 3px; font-family: 'DM Mono', monospace; }
+
+/* Divider */
+.or-divider {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 10px; color: var(--text-muted); font-family: 'DM Mono', monospace;
+}
+.or-divider::before, .or-divider::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+
+/* Chat messages */
+.chat-messages {
+  flex: 1; overflow-y: auto; padding: 16px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.chat-messages::-webkit-scrollbar { width: 4px; }
+.chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.msg { display: flex; gap: 10px; animation: fadeUp 0.25s ease; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+.msg.user { flex-direction: row-reverse; }
+.avatar {
+  width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700;
+}
+.avatar.ai { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; }
+.avatar.user { background: var(--surface3); border: 1px solid var(--border); color: var(--text-dim); }
+.bubble {
+  max-width: 520px; padding: 10px 14px; border-radius: 10px;
+  font-size: 13px; line-height: 1.7;
+}
+.msg.ai .bubble { background: var(--surface2); border: 1px solid var(--border); border-top-left-radius: 3px; }
+.msg.user .bubble { background: #1e3a5f; border: 1px solid rgba(59,130,246,0.2); border-top-right-radius: 3px; }
+
+.tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-family: 'DM Mono', monospace; margin: 2px 2px 2px 0; }
+.tag.ok { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); color: #6ee7b7; }
+
+.typing { display: flex; gap: 4px; padding: 12px 14px; }
+.typing span { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: bounce 1.2s infinite; }
+.typing span:nth-child(2){animation-delay:.2s} .typing span:nth-child(3){animation-delay:.4s}
+@keyframes bounce { 0%,80%,100%{transform:translateY(0);opacity:.4} 40%{transform:translateY(-5px);opacity:1} }
+
+.chat-input-row {
+  display: flex; gap: 8px; padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: rgba(7,9,15,0.6); flex-shrink: 0;
+}
+.chat-input {
+  flex: 1; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 14px; color: var(--text);
+  font-size: 13px; font-family: 'Noto Sans JP', sans-serif;
+  outline: none; resize: none; line-height: 1.6; max-height: 100px;
+}
+.chat-input:focus { border-color: rgba(59,130,246,0.4); }
+.send-btn {
+  width: 38px; height: 38px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none; border-radius: 8px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity 0.2s; flex-shrink: 0;
+}
+.send-btn:hover { opacity: 0.85; }
+.send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.send-btn svg { width: 16px; height: 16px; fill: white; }
+
+/* Req sidebar */
+.req-sidebar {
+  width: 200px; flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  background: rgba(15,22,35,0.5);
+  padding: 14px 12px;
+  overflow-y: auto;
+}
+.req-item {
+  display: flex; align-items: flex-start; gap: 7px;
+  padding: 7px 8px; border-radius: 6px; margin-bottom: 3px;
+  font-size: 11px; color: var(--text-muted);
+  transition: background 0.2s;
+}
+.req-item.filled { color: var(--text); background: rgba(59,130,246,0.07); }
+.req-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; margin-top: 4px; }
+.req-item.filled .req-dot { background: var(--success); }
+
+/* Output cards */
+.output-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px 18px;
+}
+.output-card-title {
+  font-size: 12px; font-weight: 500; color: var(--text-dim);
+  margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+}
+.output-card-body { font-size: 13px; color: var(--text-dim); line-height: 1.8; }
+
+/* Editable output */
+.editable-output {
+  width: 100%; background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 14px; color: var(--text); font-size: 13px;
+  font-family: 'Noto Sans JP', sans-serif;
+  line-height: 1.8; resize: vertical; outline: none;
+  min-height: 200px; transition: border-color 0.2s;
+}
+.editable-output:focus { border-color: rgba(59,130,246,0.4); }
+
+/* Slide cards */
+.slides-list { display: flex; flex-direction: column; gap: 10px; }
+.slide-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 9px; padding: 14px 16px;
+  animation: fadeUp 0.3s ease both;
+}
+.slide-num { font-size: 9px; font-family: 'DM Mono', monospace; color: var(--purple); margin-bottom: 4px; }
+.slide-title { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+.slide-body { font-size: 12px; color: var(--text-dim); line-height: 1.7; margin-bottom: 8px; }
+.slide-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+.slide-tag { font-size: 10px; padding: 2px 8px; border-radius: 4px; font-family: 'DM Mono', monospace; }
+.slide-tag.type { background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.25); color: #c4b5fd; }
+.slide-tag.visual { background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.2); color: #93c5fd; }
+
+/* Param table */
+.param-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.param-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.param-table th {
+  background: var(--surface2); padding: 9px 12px;
+  text-align: left; font-size: 10px; color: var(--text-muted);
+  border-bottom: 1px solid var(--border); font-family: 'DM Mono', monospace; white-space: nowrap;
+}
+.param-table td { padding: 9px 12px; border-bottom: 1px solid rgba(99,179,237,0.06); color: var(--text-dim); vertical-align: top; }
+.param-table tr:last-child td { border-bottom: none; }
+.param-table tr:hover td { background: rgba(59,130,246,0.03); }
+.p-name { color: var(--text); font-weight: 500; }
+.p-val { font-family: 'DM Mono', monospace; font-size: 11px; color: #7dd3fc; }
+.p-badge { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: 9px; font-family: 'DM Mono', monospace; }
+.p-high { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25); color: #fca5a5; }
+.p-mid  { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.25); color: #fcd34d; }
+.p-low  { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); color: #6ee7b7; }
+.cat-filter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.cat-btn {
+  padding: 4px 12px; border-radius: 5px; font-size: 11px;
+  cursor: pointer; transition: all 0.15s;
+  border: 1px solid var(--border); background: transparent; color: var(--text-muted);
+  font-family: 'Noto Sans JP', sans-serif;
+}
+.cat-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+.cat-btn.active { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3); color: var(--accent2); }
+
+/* Summary stats */
+.stats-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.stat {
+  padding: 4px 12px; border-radius: 20px; font-size: 11px;
+  font-family: 'DM Mono', monospace;
+  background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.2); color: #93c5fd;
+}
+
+/* Empty / Loading */
+.empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 10px; color: var(--text-muted); text-align: center; padding: 40px;
+}
+.empty-icon { font-size: 40px; opacity: 0.35; }
+.empty-title { font-size: 14px; font-weight: 500; }
+.empty-sub { font-size: 12px; line-height: 1.6; }
+
+.loading {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px;
+}
+.spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 13px; color: var(--text-dim); }
+.loading-sub { font-size: 11px; color: var(--text-muted); font-family: 'DM Mono', monospace; }
+
+/* Next step button */
+.next-step-banner {
+  margin: 0 0 0 0;
+  background: rgba(16,185,129,0.08);
+  border: 1px solid rgba(16,185,129,0.25);
+  border-radius: 9px; padding: 12px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.next-step-text { font-size: 12px; color: var(--success); }
+.next-step-text strong { font-weight: 600; }
+
+/* API modal */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(7,9,15,0.95); backdrop-filter: blur(8px);
+  z-index: 200; display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 32px; width: 420px;
+}
+.modal-icon { width: 52px; height: 52px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 12px; display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; font-size: 22px; }
+.modal-title { font-size: 17px; font-weight: 700; text-align: center; margin-bottom: 6px; }
+.modal-desc { font-size: 12px; color: var(--text-muted); text-align: center; line-height: 1.6; margin-bottom: 20px; }
+.modal-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 10px 13px; color: var(--text); font-size: 13px; font-family: 'DM Mono', monospace; outline: none; margin-bottom: 10px; transition: border-color 0.2s; }
+.modal-input:focus { border-color: rgba(59,130,246,0.4); }
+.modal-btn { width: 100%; padding: 11px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; border-radius: 7px; color: white; font-size: 13px; font-weight: 500; font-family: 'Noto Sans JP', sans-serif; cursor: pointer; transition: opacity 0.2s; }
+.modal-btn:hover { opacity: 0.88; }
+.modal-note { font-size: 10px; color: var(--text-muted); text-align: center; margin-top: 8px; font-family: 'DM Mono', monospace; }
+</style>
+</head>
+<body>
+
+<!-- API Modal -->
+<div class="modal-overlay" id="apiModal">
+  <div class="modal">
+    <div class="modal-icon">🔑</div>
+    <div class="modal-title">APC AI上流工程支援</div>
+    <div class="modal-desc">統合PoCへようこそ。<br>OpenAI APIキーを入力して開始してください。</div>
+    <input class="modal-input" type="password" id="apiKeyInput" placeholder="sk-..." />
+    <button class="modal-btn" onclick="startApp()">開始する</button>
+    <div class="modal-note">キーはブラウザのメモリにのみ保存されます</div>
+  </div>
+</div>
+
+<!-- Header -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-mark">APC</div>
+    <div>
+      <div class="logo-title">AI上流工程支援 統合PoC</div>
+      <div class="logo-sub">ヒアリング → 要件定義 → 提案書 → パラメータ → 試験仕様</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="api-badge inactive" id="apiBadge" onclick="document.getElementById('apiModal').style.display='flex'">
+      <div class="api-dot"></div>
+      <span id="apiStatus">APIキー未設定</span>
+    </div>
+  </div>
+</div>
+
+<!-- Layout -->
+<div class="layout">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-label">ワークフロー</div>
+
+    <div class="step-item active" id="nav-1" onclick="goToStep(1)">
+      <div class="step-icon" id="icon-1">1</div>
+      <div class="step-info">
+        <div class="step-name">現状整理AI</div>
+        <div class="step-status" id="status-1">待機中</div>
+      </div>
+    </div>
+    <div class="step-connector"></div>
+
+    <div class="step-item locked" id="nav-2" onclick="goToStep(2)">
+      <div class="step-icon" id="icon-2">2</div>
+      <div class="step-info">
+        <div class="step-name">要件定義書生成</div>
+        <div class="step-status" id="status-2">前のステップ待ち</div>
+      </div>
+    </div>
+    <div class="step-connector"></div>
+
+    <div class="step-item locked" id="nav-3" onclick="goToStep(3)">
+      <div class="step-icon" id="icon-3">3</div>
+      <div class="step-info">
+        <div class="step-name">提案書生成AI</div>
+        <div class="step-status" id="status-3">前のステップ待ち</div>
+      </div>
+    </div>
+    <div class="step-connector"></div>
+
+    <div class="step-item locked" id="nav-4" onclick="goToStep(4)">
+      <div class="step-icon" id="icon-4">4</div>
+      <div class="step-info">
+        <div class="step-name">パラメータシート</div>
+        <div class="step-status" id="status-4">前のステップ待ち</div>
+      </div>
+    </div>
+    <div class="step-connector"></div>
+
+    <div class="step-item locked" id="nav-5" onclick="goToStep(5)">
+      <div class="step-icon" id="icon-5">5</div>
+      <div class="step-info">
+        <div class="step-name">試験仕様書生成</div>
+        <div class="step-status" id="status-5">前のステップ待ち</div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="progress-label">
+        <span>全体進捗</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- ── STEP 1: ヒアリング ── -->
+    <div class="panel active" id="panel-1">
+      <div class="step-header">
+        <div class="step-header-left">
+          <div>
+            <div class="step-num">STEP 01</div>
+            <div class="step-title">現状整理AI — ヒアリングチャットボット</div>
+            <div class="step-desc">顧客との対話から要件を自動抽出します</div>
+          </div>
+        </div>
+        <div class="step-header-right">
+          <button class="btn success" id="step1NextBtn" onclick="proceedToStep2()" disabled>要件定義書を生成 →</button>
+        </div>
+      </div>
+      <div class="step-body">
+        <div style="display:flex;flex:1;overflow:hidden">
+          <!-- Chat -->
+          <div style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+            <div class="chat-messages" id="chatMessages"></div>
+            <div class="chat-input-row">
+              <textarea class="chat-input" id="chatInput" placeholder="顧客の回答を入力..." rows="1"
+                onkeydown="handleChatKey(event)" oninput="autoResize(this)"></textarea>
+              <button class="send-btn" id="sendBtn" onclick="sendChat()" disabled>
+                <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+              </button>
+            </div>
+          </div>
+          <!-- Req list -->
+          <div class="req-sidebar">
+            <div class="panel-section-label" style="margin-bottom:10px">抽出済み要件</div>
+            <div id="reqList">
+              <div class="req-item" data-key="現状の業務フロー"><div class="req-dot"></div><span>現状の業務フロー</span></div>
+              <div class="req-item" data-key="システム利用者・規模"><div class="req-dot"></div><span>利用者・規模</span></div>
+              <div class="req-item" data-key="主要な課題・ペイン"><div class="req-dot"></div><span>主要な課題</span></div>
+              <div class="req-item" data-key="実現したいゴール"><div class="req-dot"></div><span>実現ゴール</span></div>
+              <div class="req-item" data-key="制約条件・予算感"><div class="req-dot"></div><span>制約・予算</span></div>
+              <div class="req-item" data-key="スケジュール要件"><div class="req-dot"></div><span>スケジュール</span></div>
+              <div class="req-item" data-key="既存システム連携"><div class="req-dot"></div><span>既存システム</span></div>
+              <div class="req-item" data-key="セキュリティ要件"><div class="req-dot"></div><span>セキュリティ</span></div>
+            </div>
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+              <div class="progress-label" style="font-size:9px;margin-bottom:4px">
+                <span>ヒアリング進捗</span><span id="step1Pct">0%</span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" id="step1Fill" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── STEP 2: 要件定義書 ── -->
+    <div class="panel" id="panel-2">
+      <div class="step-header">
+        <div class="step-header-left">
+          <div>
+            <div class="step-num">STEP 02</div>
+            <div class="step-title">要件定義書生成</div>
+            <div class="step-desc">ヒアリング結果を構造化された要件定義書に変換します</div>
+          </div>
+        </div>
+        <div class="step-header-right">
+          <button class="btn" onclick="downloadReqDoc()">Markdownで保存</button>
+          <button class="btn success" id="step2NextBtn" onclick="proceedToStep3()" disabled>提案書を生成 →</button>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="split">
+          <div class="split-left">
+            <div class="panel-section-label">ヒアリング結果（引継ぎ済み）</div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px 12px;font-size:11px;color:var(--text-muted);line-height:1.7;max-height:180px;overflow-y:auto;font-family:'DM Mono',monospace;white-space:pre-wrap" id="step2InputPreview">—</div>
+
+            <div class="panel-section-label" style="margin-top:4px">追加指示（任意）</div>
+            <textarea class="textarea" id="reqDocNote" placeholder="例：非機能要件を詳しく、セキュリティ要件を重点的に..." style="min-height:80px"></textarea>
+
+            <button class="action-btn purple" id="genReqBtn" onclick="generateReqDoc()" disabled>
+              <span>📋</span> 要件定義書を生成
+            </button>
+          </div>
+          <div class="split-right" id="step2Right">
+            <div class="empty">
+              <div class="empty-icon">📋</div>
+              <div class="empty-title">要件定義書がここに生成されます</div>
+              <div class="empty-sub">左の「要件定義書を生成」を押してください。<br>生成後は内容を直接編集できます。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── STEP 3: 提案書 ── -->
+    <div class="panel" id="panel-3">
+      <div class="step-header">
+        <div class="step-header-left">
+          <div>
+            <div class="step-num">STEP 03</div>
+            <div class="step-title">提案書生成AI</div>
+            <div class="step-desc">要件定義書をもとに提案書の骨子とスライド構成を生成します</div>
+          </div>
+        </div>
+        <div class="step-header-right">
+          <button class="btn" onclick="downloadProposal()">Markdownで保存</button>
+          <button class="btn success" id="step3NextBtn" onclick="proceedToStep4()" disabled>パラメータ抽出へ →</button>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="split">
+          <div class="split-left">
+            <div class="panel-section-label">要件定義書（引継ぎ済み）</div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px 12px;font-size:11px;color:var(--text-muted);line-height:1.7;max-height:160px;overflow-y:auto;font-family:'DM Mono',monospace;white-space:pre-wrap" id="step3InputPreview">—</div>
+
+            <div class="panel-section-label" style="margin-top:4px">提案タイプ</div>
+            <select class="select" id="proposalType">
+              <option>新規システム導入</option>
+              <option>既存システム刷新</option>
+              <option>業務改善・DX推進</option>
+              <option>クラウド移行</option>
+            </select>
+
+            <div class="panel-section-label" style="margin-top:8px">スライド枚数</div>
+            <select class="select" id="slideCount">
+              <option value="8">8枚（簡易版）</option>
+              <option value="12" selected>12枚（標準）</option>
+              <option value="16">16枚（詳細版）</option>
+            </select>
+
+            <div class="panel-section-label" style="margin-top:8px">強調ポイント（任意）</div>
+            <textarea class="textarea" id="emphasis" placeholder="例：コスト削減効果、短期導入実績..." style="min-height:70px"></textarea>
+
+            <button class="action-btn" id="genProposalBtn" onclick="generateProposal()" disabled>
+              <span>✨</span> 提案書を生成
+            </button>
+          </div>
+          <div class="split-right" id="step3Right">
+            <div class="empty">
+              <div class="empty-icon">📝</div>
+              <div class="empty-title">提案書がここに生成されます</div>
+              <div class="empty-sub">左の「提案書を生成」を押してください。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── STEP 4: パラメータシート ── -->
+    <div class="panel" id="panel-4">
+      <div class="step-header">
+        <div class="step-header-left">
+          <div>
+            <div class="step-num">STEP 04</div>
+            <div class="step-title">パラメータシート生成</div>
+            <div class="step-desc">設計情報からシステム設定パラメータを自動抽出します</div>
+          </div>
+        </div>
+        <div class="step-header-right">
+          <button class="btn" onclick="exportCSV()">CSVで保存</button>
+          <button class="btn primary" id="xlsxBtn" onclick="exportExcel()" disabled>Excelで保存</button>
+          <button class="btn success" id="step4NextBtn" onclick="proceedToStep5()" disabled>試験仕様へ →</button>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="split">
+          <div class="split-left">
+            <div class="panel-section-label">引継ぎ情報（要件定義書＋提案書）</div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px 12px;font-size:11px;color:var(--text-muted);line-height:1.7;max-height:140px;overflow-y:auto;font-family:'DM Mono',monospace;white-space:pre-wrap" id="step4InputPreview">—</div>
+
+            <div class="panel-section-label" style="margin-top:4px">追加の設計情報（任意）</div>
+            <textarea class="textarea" id="designInput" placeholder="例：IPアドレス体系、DBスペック、ミドルウェアバージョンなど具体的な設計情報を追加..." style="min-height:100px"></textarea>
+
+            <div class="panel-section-label" style="margin-top:4px">システム種別</div>
+            <select class="select" id="systemType">
+              <option value="汎用（自動判定）">汎用（自動判定）</option>
+              <option value="Webシステム">Webシステム</option>
+              <option value="ネットワーク・インフラ">ネットワーク・インフラ</option>
+              <option value="データベース">データベース</option>
+              <option value="クラウド環境">クラウド環境</option>
+            </select>
+
+            <button class="action-btn teal" id="genParamBtn" onclick="generateParams()" disabled>
+              <span>⚙️</span> パラメータを抽出
+            </button>
+          </div>
+          <div class="split-right" id="step4Right">
+            <div class="empty">
+              <div class="empty-icon">📊</div>
+              <div class="empty-title">パラメータシートがここに生成されます</div>
+              <div class="empty-sub">左の「パラメータを抽出」を押してください。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── STEP 5: 試験仕様書 ── -->
+    <div class="panel" id="panel-5">
+      <div class="step-header">
+        <div class="step-header-left">
+          <div>
+            <div class="step-num">STEP 05</div>
+            <div class="step-title">試験仕様書生成</div>
+            <div class="step-desc">パラメータシートをもとに試験項目・試験条件・手順を自動生成します</div>
+          </div>
+        </div>
+        <div class="step-header-right">
+          <button class="btn" onclick="downloadTestSpec()">Markdownで保存</button>
+          <button class="btn primary" id="testXlsxBtn" onclick="exportTestExcel()" disabled>Excelで保存</button>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="split">
+          <div class="split-left">
+            <div class="panel-section-label">引継ぎ情報（パラメータシート）</div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px 12px;font-size:11px;color:var(--text-muted);line-height:1.7;max-height:160px;overflow-y:auto;font-family:'DM Mono',monospace;white-space:pre-wrap" id="step5InputPreview">—</div>
+
+            <div class="panel-section-label" style="margin-top:4px">試験種別</div>
+            <select class="select" id="testType">
+              <option value="総合試験">総合試験（全体）</option>
+              <option value="単体試験">単体試験</option>
+              <option value="結合試験">結合試験</option>
+              <option value="受入試験">受入試験（UAT）</option>
+              <option value="性能試験">性能試験</option>
+            </select>
+
+            <div class="panel-section-label" style="margin-top:8px">重点チェック項目（任意）</div>
+            <textarea class="textarea" id="testFocus" placeholder="例：SAP連携部分を重点的に、セキュリティ関連を詳しく..." style="min-height:70px"></textarea>
+
+            <button class="action-btn amber" id="genTestBtn" onclick="generateTestSpec()" disabled>
+              <span>🧪</span> 試験仕様書を生成
+            </button>
+          </div>
+          <div class="split-right" id="step5Right">
+            <div class="empty">
+              <div class="empty-icon">🧪</div>
+              <div class="empty-title">試験仕様書がここに生成されます</div>
+              <div class="empty-sub">左の「試験仕様書を生成」を押してください。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /layout -->
+
+<script>
+// ── State ──
+let apiKey = '';
+let currentStep = 1;
+let stepDone = [false, false, false, false, false];
+let stepColors = ['#3b82f6','#8b5cf6','#0d9488','#f59e0b','#ef4444'];
+
+// Data passed between steps
+let hearingResult = '';
+let extractedReqs = {};
+let reqDocText = '';
+let proposalData = null;
+let paramData = null;
+let testSpecData = null;
+
+// Chat history
+let chatHistory = [];
+
+// ── Init ──
+function startApp() {
+  const k = document.getElementById('apiKeyInput').value.trim();
+  if (!k.startsWith('sk-')) { alert('有効なOpenAI APIキーを入力してください'); return; }
+  apiKey = k;
+  document.getElementById('apiModal').style.display = 'none';
+  document.getElementById('apiBadge').className = 'api-badge';
+  document.getElementById('apiStatus').textContent = 'API接続済み';
+  document.getElementById('sendBtn').disabled = false;
+  startHearing();
+}
+
+// ── Navigation ──
+function goToStep(n) {
+  if (n > 1 && !stepDone[n-2]) return;
+  currentStep = n;
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`panel-${n}`).classList.add('active');
+  document.querySelectorAll('.step-item').forEach(s => s.classList.remove('active'));
+  document.getElementById(`nav-${n}`).classList.add('active');
+}
+
+function updateProgress() {
+  const done = stepDone.filter(Boolean).length;
+  const pct = Math.round((done / 5) * 100);
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+function markStepDone(n) {
+  stepDone[n-1] = true;
+  const nav = document.getElementById(`nav-${n}`);
+  nav.classList.add('done');
+  document.getElementById(`icon-${n}`).textContent = '✓';
+  if (n < 5) {
+    const nextNav = document.getElementById(`nav-${n+1}`);
+    nextNav.classList.remove('locked');
+    document.getElementById(`status-${n+1}`).textContent = '待機中';
+  }
+  document.getElementById(`status-${n}`).textContent = '完了';
+  updateProgress();
+}
+
+// ── STEP 1: ヒアリング ──
+const HEARING_SYSTEM = `あなたはSIer向けの顧客ヒアリング支援AIです。顧客との対話から要件を抽出します。
+
+必ず以下のJSON形式のみで返してください：
+{
+  "message": "顧客への返答・次の質問（自然な日本語）",
+  "extracted": { "項目名": "抽出した情報" },
+  "progress": 抽出済み項目数（0-8の整数）,
+  "projectName": "プロジェクト名（不明なら空文字）"
+}
+
+収集項目：現状の業務フロー、システム利用者・規模、主要な課題・ペイン、実現したいゴール、制約条件・予算感、スケジュール要件、既存システム連携、セキュリティ要件
+最初は自己紹介してプロジェクト名と課題から聞いてください。`;
+
+async function startHearing() {
+  await callChat('ヒアリングを開始してください。', true);
+}
+
+function handleChatKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); }
+}
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  addMsg('user', text);
+  input.value = ''; input.style.height = 'auto';
+  document.getElementById('sendBtn').disabled = true;
+  await callChat(text);
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function addMsg(role, content, isFirst = false) {
+  const wrap = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  const av = document.createElement('div');
+  av.className = `avatar ${role}`;
+  av.textContent = role === 'ai' ? 'AI' : 'SE';
+  const bub = document.createElement('div');
+  bub.className = 'bubble';
+  bub.innerHTML = content.replace(/\n/g, '<br>');
+  div.appendChild(av); div.appendChild(bub);
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function showTyping() {
+  const wrap = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ai'; div.id = 'typing';
+  div.innerHTML = '<div class="avatar ai">AI</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>';
+  wrap.appendChild(div); wrap.scrollTop = wrap.scrollHeight;
+}
+function removeTyping() { const el = document.getElementById('typing'); if(el) el.remove(); }
+
+async function callChat(userMsg, isSystem = false) {
+  if (!isSystem) chatHistory.push({ role: 'user', content: userMsg });
+  showTyping();
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: 'gpt-4o', max_tokens: 800,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: HEARING_SYSTEM },
+          ...(isSystem ? [{ role: 'user', content: userMsg }] : chatHistory)
+        ]
+      })
+    });
+    const data = await res.json();
+    removeTyping();
+    if (!res.ok) throw new Error(data.error?.message || 'APIエラー');
+    const raw = data.choices[0].message.content.trim();
+    const parsed = JSON.parse(raw);
+    chatHistory.push({ role: 'assistant', content: raw });
+
+    // Build display
+    let display = parsed.message;
+    if (parsed.extracted && Object.keys(parsed.extracted).length > 0) {
+      display += '<br><br>';
+      for (const k of Object.keys(parsed.extracted)) display += `<span class="tag ok">✓ ${k}</span> `;
+    }
+    addMsg('ai', display);
+
+    // Update req list
+    if (parsed.extracted) Object.assign(extractedReqs, parsed.extracted);
+    if (parsed.projectName) {
+      hearingResult = `プロジェクト名: ${parsed.projectName}\n`;
+    }
+    updateReqList(parsed);
+
+    // Build hearing result text
+    hearingResult = buildHearingText(parsed.projectName);
+
+  } catch(e) {
+    removeTyping();
+    addMsg('ai', `⚠️ エラー: ${e.message}`);
+  }
+}
+
+function buildHearingText(projectName) {
+  let txt = `# ヒアリング結果\n`;
+  if (projectName) txt += `プロジェクト名: ${projectName}\n\n`;
+  txt += `## 抽出済み要件\n\n`;
+  for (const [k,v] of Object.entries(extractedReqs)) txt += `### ${k}\n${v}\n\n`;
+  return txt;
+}
+
+function updateReqList(parsed) {
+  const items = document.querySelectorAll('#reqList .req-item');
+  const keys = Object.keys(extractedReqs);
+  items.forEach(item => {
+    const key = item.getAttribute('data-key');
+    const matched = keys.some(k => k.includes(key.replace('・規模','').replace('・ペイン','')) || key.includes(k.split('・')[0]));
+    if (matched) item.classList.add('filled');
+  });
+  const prog = parsed.progress || keys.length;
+  const pct = Math.min(Math.round((prog / 8) * 100), 100);
+  document.getElementById('step1Pct').textContent = pct + '%';
+  document.getElementById('step1Fill').style.width = pct + '%';
+  if (pct >= 50) document.getElementById('step1NextBtn').disabled = false;
+}
+
+function proceedToStep2() {
+  markStepDone(1);
+  // Pass data to step 2
+  document.getElementById('step2InputPreview').textContent = hearingResult.slice(0, 400) + (hearingResult.length > 400 ? '\n...' : '');
+  document.getElementById('genReqBtn').disabled = false;
+  goToStep(2);
+}
+
+// ── STEP 2: 要件定義書 ──
+const REQ_DOC_SYSTEM = `あなたはSIer向けの要件定義書作成支援AIです。
+ヒアリング結果をもとに、構造化された要件定義書をMarkdown形式で作成してください。
+
+以下のセクションを含めてください：
+1. システム概要（背景・目的・スコープ）
+2. 業務フロー（As-Is現状／To-Be改善後）
+3. 機能要件一覧（機能ID付き、優先度付き）
+4. 非機能要件（性能・可用性・セキュリティ・保守性）
+5. システム境界・外部インタフェース
+6. 制約条件・前提条件
+7. 用語定義
+
+Markdownテキストのみを返してください。JSONではありません。`;
+
+async function generateReqDoc() {
+  document.getElementById('genReqBtn').disabled = true;
+  const note = document.getElementById('reqDocNote').value.trim();
+  showStepLoading('step2Right', '要件定義書を生成中...', 'ヒアリング結果を構造化しています');
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: 'gpt-4o', max_tokens: 3000,
+        messages: [
+          { role: 'system', content: REQ_DOC_SYSTEM },
+          { role: 'user', content: `以下のヒアリング結果をもとに要件定義書を作成してください。\n${note ? `追加指示: ${note}\n` : ''}\n${hearingResult}` }
+        ]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'APIエラー');
+    reqDocText = data.choices[0].message.content.trim();
+    renderReqDoc(reqDocText);
+    document.getElementById('step2NextBtn').disabled = false;
+  } catch(e) {
+    document.getElementById('step2Right').innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-title">エラー</div><div class="empty-sub">${e.message}</div></div>`;
+  }
+  document.getElementById('genReqBtn').disabled = false;
+}
+
+function renderReqDoc(text) {
+  document.getElementById('step2Right').innerHTML = `
+    <div class="output-card">
+      <div class="output-card-title">📋 要件定義書（編集可能）</div>
+      <textarea class="editable-output" id="reqDocEditor" oninput="reqDocText=this.value" style="min-height:500px">${text}</textarea>
+    </div>
+    <div class="next-step-banner">
+      <div class="next-step-text">✅ 要件定義書が生成されました。内容を確認・編集後、<strong>「提案書を生成 →」</strong>ボタンで次のステップへ進んでください。</div>
+    </div>`;
+}
+
+function downloadReqDoc() {
+  const text = document.getElementById('reqDocEditor')?.value || reqDocText;
+  if (!text) { alert('先に要件定義書を生成してください'); return; }
+  dl(text, `requirements_${Date.now()}.md`, 'text/markdown');
+}
+
+function proceedToStep3() {
+  reqDocText = document.getElementById('reqDocEditor')?.value || reqDocText;
+  markStepDone(2);
+  document.getElementById('step3InputPreview').textContent = reqDocText.slice(0, 400) + (reqDocText.length > 400 ? '\n...' : '');
+  document.getElementById('genProposalBtn').disabled = false;
+  goToStep(3);
+}
+
+// ── STEP 3: 提案書 ──
+const PROPOSAL_SYSTEM = `あなたはSIer向けの提案書作成支援AIです。
+要件定義書をもとに提案書の骨子とスライド構成を生成してください。
+各スライドには本文・話すポイント・推奨図表を含めてください。
+
+必ず以下のJSON形式のみで返してください：
+{
+  "proposalTitle": "タイトル",
+  "clientName": "顧客名",
+  "summary": "提案概要（3〜4文）",
+  "tags": ["タグ1","タグ2","タグ3"],
+  "slides": [
+    {
+      "num": 1,
+      "title": "スライドタイトル",
+      "type": "種別",
+      "purpose": "目的（1文）",
+      "points": ["内容1","内容2","内容3"],
+      "body": "本文テキスト（2〜4文）",
+      "speakerNotes": "話すポイント（2〜3文）",
+      "visualSuggestion": "推奨図表"
+    }
+  ]
+}`;
+
+async function generateProposal() {
+  document.getElementById('genProposalBtn').disabled = true;
+  const type = document.getElementById('proposalType').value;
+  const count = document.getElementById('slideCount').value;
+  const em = document.getElementById('emphasis').value.trim();
+  showStepLoading('step3Right', '提案書を生成中...', 'スライド構成を考えています');
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: 'gpt-4o', max_tokens: 5000,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: PROPOSAL_SYSTEM },
+          { role: 'user', content: `提案タイプ:${type} スライド枚数:${count}枚${em?` 強調:${em}`:''}\n\n## 要件定義書\n${reqDocText}` }
+        ]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'APIエラー');
+    proposalData = JSON.parse(data.choices[0].message.content.trim());
+    renderProposal(proposalData);
+    document.getElementById('step3NextBtn').disabled = false;
+  } catch(e) {
+    document.getElementById('step3Right').innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-title">エラー</div><div class="empty-sub">${e.message}</div></div>`;
+  }
+  document.getElementById('genProposalBtn').disabled = false;
+}
+
+function renderProposal(data) {
+  const tags = (data.tags||[]).map(t=>`<span class="stat">${t}</span>`).join('');
+  const slides = (data.slides||[]).map((s,i)=>`
+    <div class="slide-card" style="animation-delay:${i*0.04}s">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div style="flex:1">
+          <div class="slide-num">SLIDE ${String(s.num).padStart(2,'0')}</div>
+          <div class="slide-title">${s.title}</div>
+          <div class="slide-body">${s.purpose}</div>
+        </div>
+        <span class="slide-tag type">${s.type}</span>
+      </div>
+      <ul style="list-style:none;margin-bottom:8px">
+        ${(s.points||[]).map(p=>`<li style="font-size:12px;color:var(--text-muted);padding:2px 0;display:flex;gap:6px"><span style="color:var(--purple)">›</span>${p}</li>`).join('')}
+      </ul>
+      ${s.body?`<div style="font-size:12px;color:var(--text-dim);line-height:1.7;border-top:1px solid var(--border);padding-top:8px;margin-top:4px">📄 ${s.body}</div>`:''}
+      ${s.visualSuggestion?`<div class="slide-tag visual" style="margin-top:8px;display:block">📊 ${s.visualSuggestion}</div>`:''}
+      ${s.speakerNotes?`<div style="font-size:11px;color:#6ee7b7;background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.18);border-radius:6px;padding:6px 9px;margin-top:8px">🎤 ${s.speakerNotes}</div>`:''}
+    </div>`).join('');
+
+  document.getElementById('step3Right').innerHTML = `
+    <div class="output-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+        <div>
+          <div style="font-size:15px;font-weight:700">${data.proposalTitle||'提案書'}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px">宛先：${data.clientName||'—'} 御中</div>
+        </div>
+        <div style="font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace;text-align:right">
+          ${new Date().toLocaleDateString('ja-JP')}<br>${(data.slides||[]).length} slides
+        </div>
+      </div>
+      <div class="stats-row" style="margin-bottom:10px">${tags}</div>
+      <div style="font-size:13px;color:var(--text-dim);line-height:1.8;border-top:1px solid var(--border);padding-top:10px">${data.summary||''}</div>
+    </div>
+    <div class="slides-list">${slides}</div>
+    <div class="next-step-banner">
+      <div class="next-step-text">✅ 提案書が生成されました。<strong>「パラメータ抽出へ →」</strong>で次のステップへ進んでください。</div>
+    </div>`;
+}
+
+function downloadProposal() {
+  if (!proposalData) { alert('先に提案書を生成してください'); return; }
+  let md = `# ${proposalData.proposalTitle}\n\n宛先: ${proposalData.clientName} 御中\n作成日: ${new Date().toLocaleDateString('ja-JP')}\n\n## 概要\n\n${proposalData.summary}\n\n## スライド構成\n\n`;
+  (proposalData.slides||[]).forEach(s => {
+    md += `### Slide ${s.num}: ${s.title}\n**種別**: ${s.type}\n**目的**: ${s.purpose}\n`;
+    (s.points||[]).forEach(p => { md += `- ${p}\n`; });
+    if (s.body) md += `\n**本文**: ${s.body}\n`;
+    if (s.visualSuggestion) md += `**推奨図表**: ${s.visualSuggestion}\n`;
+    if (s.speakerNotes) md += `**話すポイント**: ${s.speakerNotes}\n`;
+    md += '\n---\n\n';
+  });
+  dl(md, `proposal_${Date.now()}.md`, 'text/markdown');
+}
+
+function proceedToStep4() {
+  markStepDone(3);
+  // Pass combined context to step 4
+  const combined = `【要件定義書より】\n${reqDocText.slice(0,600)}\n\n【提案書概要より】\n${proposalData?.summary||''}\n提案タイトル: ${proposalData?.proposalTitle||''}`;
+  document.getElementById('step4InputPreview').textContent = combined.slice(0,400) + '...';
+  document.getElementById('genParamBtn').disabled = false;
+  goToStep(4);
+}
+
+// ── STEP 4: パラメータシート ──
+const PARAM_SYSTEM = `あなたはSIer向けの設計書解析AIです。
+要件定義書・提案書の内容からシステム設定パラメータを抽出・推定してください。
+
+必ず以下のJSON形式のみで返してください：
+{
+  "title": "パラメータシートタイトル",
+  "systemName": "システム名",
+  "totalCount": 総数（整数）,
+  "categories": ["カテゴリ1","カテゴリ2",...],
+  "parameters": [
+    {
+      "id": "P001",
+      "category": "カテゴリ名",
+      "name": "パラメータ名",
+      "value": "設定値（記載があれば）",
+      "defaultValue": "推奨値・デフォルト値",
+      "description": "説明・用途",
+      "priority": "高/中/低",
+      "notes": "注意事項"
+    }
+  ]
+}
+最低25個のパラメータを抽出すること。値が不明な場合は一般的な推奨値を入れること。`;
+
+async function generateParams() {
+  document.getElementById('genParamBtn').disabled = true;
+  const extra = document.getElementById('designInput').value.trim();
+  const sysType = document.getElementById('systemType').value;
+  showStepLoading('step4Right', 'パラメータを抽出中...', '設計情報を解析しています');
+
+  const context = `システム種別: ${sysType}\n\n## 要件定義書\n${reqDocText}\n\n## 提案書概要\n${proposalData?.summary||''}\n${extra ? `\n## 追加設計情報\n${extra}` : ''}`;
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: 'gpt-4o', max_tokens: 4000,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: PARAM_SYSTEM },
+          { role: 'user', content: context }
+        ]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'APIエラー');
+    paramData = JSON.parse(data.choices[0].message.content.trim());
+    renderParams(paramData);
+    document.getElementById('xlsxBtn').disabled = false;
+    document.getElementById('step4NextBtn').disabled = false;
+    markStepDone(4);
+  } catch(e) {
+    document.getElementById('step4Right').innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-title">エラー</div><div class="empty-sub">${e.message}</div></div>`;
+  }
+  document.getElementById('genParamBtn').disabled = false;
+}
+
+let activeCat = 'all';
+function renderParams(data) {
+  const params = data.parameters || [];
+  const cats = ['all', ...(data.categories || [...new Set(params.map(p=>p.category))])];
+  const filterHtml = cats.map(c=>`<button class="cat-btn ${c===activeCat?'active':''}" onclick="filterCat('${c}')">${c==='all'?`すべて(${params.length})`:c}</button>`).join('');
+  const filtered = activeCat === 'all' ? params : params.filter(p=>p.category===activeCat);
+  const pm = {'高':'p-high','中':'p-mid','低':'p-low'};
+  const rows = filtered.map(p=>`<tr>
+    <td style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-muted)">${p.id}</td>
+    <td><span style="font-size:10px;padding:1px 7px;border-radius:3px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.2);color:#67e8f9;font-family:'DM Mono',monospace">${p.category}</span></td>
+    <td class="p-name">${p.name}</td>
+    <td class="p-val">${p.value||'<span style="color:var(--text-muted)">―</span>'}</td>
+    <td class="p-val" style="color:var(--text-muted)">${p.defaultValue||'―'}</td>
+    <td style="font-size:11px;color:var(--text-muted)">${p.description}</td>
+    <td><span class="p-badge ${pm[p.priority]||'p-low'}">${p.priority}</span></td>
+    <td style="font-size:10px;color:var(--text-muted)">${p.notes||'―'}</td>
+  </tr>`).join('');
+
+  document.getElementById('step4Right').innerHTML = `
+    <div class="output-card" style="padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="font-size:14px;font-weight:700">${data.title||'パラメータシート'}</div>
+        <div style="font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace">${new Date().toLocaleDateString('ja-JP')}</div>
+      </div>
+      <div class="stats-row">
+        <span class="stat">総計 ${params.length}件</span>
+        <span class="stat" style="background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.2);color:#fca5a5">高優先 ${params.filter(p=>p.priority==='高').length}件</span>
+        <span class="stat" style="background:rgba(245,158,11,0.1);border-color:rgba(245,158,11,0.2);color:#fcd34d">中優先 ${params.filter(p=>p.priority==='中').length}件</span>
+      </div>
+    </div>
+    <div class="cat-filter" id="catFilter">${filterHtml}</div>
+    <div class="param-wrap">
+      <table class="param-table">
+        <thead><tr><th>ID</th><th>カテゴリ</th><th>パラメータ名</th><th>設定値</th><th>デフォルト値</th><th>説明</th><th>優先度</th><th>備考</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="next-step-banner">
+      <div class="next-step-text">✅ パラメータシートが生成されました。<strong>「試験仕様へ →」</strong>で次のステップへ進んでください。</div>
+    </div>`;
+}
+
+function filterCat(cat) { activeCat = cat; renderParams(paramData); }
+
+// ── STEP 4→5 連携 ──
+function proceedToStep5() {
+  markStepDone(4);
+  const params = paramData?.parameters || [];
+  const preview = `パラメータ総数: ${params.length}件\n高優先: ${params.filter(p=>p.priority==='高').length}件\n\n主要パラメータ:\n` +
+    params.slice(0,8).map(p=>`・${p.name}: ${p.value||p.defaultValue||'—'}`).join('\n');
+  document.getElementById('step5InputPreview').textContent = preview;
+  document.getElementById('genTestBtn').disabled = false;
+  goToStep(5);
+}
+
+// ── STEP 5: 試験仕様書 ──
+const TEST_SYSTEM = `あなたはSIer向けの試験仕様書作成支援AIです。
+パラメータシートと要件定義書をもとに試験仕様書を生成してください。
+
+必ず以下のJSON形式のみで返してください：
+{
+  "title": "試験仕様書タイトル",
+  "systemName": "システム名",
+  "testType": "試験種別",
+  "summary": "試験概要（2〜3文）",
+  "totalCases": 総試験件数（整数）,
+  "categories": ["カテゴリ1","カテゴリ2",...],
+  "testCases": [
+    {
+      "id": "TC001",
+      "category": "カテゴリ（機能試験/性能試験/セキュリティ試験/連携試験/異常系試験など）",
+      "title": "試験項目名",
+      "objective": "試験目的（1文）",
+      "preconditions": "事前条件",
+      "steps": ["手順1","手順2","手順3"],
+      "expectedResult": "期待結果",
+      "priority": "高/中/低",
+      "relatedParam": "関連パラメータID（例：P001）"
+    }
+  ]
+}
+最低20件の試験ケースを生成すること。パラメータの設定値を使った具体的な試験内容にすること。`;
+
+async function generateTestSpec() {
+  document.getElementById('genTestBtn').disabled = true;
+  const testType = document.getElementById('testType').value;
+  const focus = document.getElementById('testFocus').value.trim();
+  showStepLoading('step5Right', '試験仕様書を生成中...', 'パラメータから試験ケースを構築しています');
+
+  const params = (paramData?.parameters||[]).slice(0,30);
+  const paramSummary = params.map(p=>`${p.id} | ${p.category} | ${p.name} | ${p.value||p.defaultValue||'—'} | 優先度:${p.priority}`).join('\n');
+  const context = `試験種別: ${testType}\n${focus?`重点項目: ${focus}\n`:''}\n## 要件定義書（抜粋）\n${reqDocText.slice(0,800)}\n\n## パラメータ一覧\n${paramSummary}`;
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: 'gpt-4o', max_tokens: 5000,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: TEST_SYSTEM },
+          { role: 'user', content: context }
+        ]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'APIエラー');
+    testSpecData = JSON.parse(data.choices[0].message.content.trim());
+    renderTestSpec(testSpecData);
+    document.getElementById('testXlsxBtn').disabled = false;
+    markStepDone(5);
+  } catch(e) {
+    document.getElementById('step5Right').innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-title">エラー</div><div class="empty-sub">${e.message}</div></div>`;
+  }
+  document.getElementById('genTestBtn').disabled = false;
+}
+
+let activeTestCat = 'all';
+function renderTestSpec(data) {
+  const cases = data.testCases || [];
+  const cats = ['all', ...(data.categories || [...new Set(cases.map(c=>c.category))])];
+  const filterHtml = cats.map(c=>`<button class="cat-btn ${c===activeTestCat?'active':''}" onclick="filterTestCat('${c}')">${c==='all'?`すべて(${cases.length})`:c}</button>`).join('');
+  const filtered = activeTestCat === 'all' ? cases : cases.filter(c=>c.category===activeTestCat);
+  const pm = {'高':'p-high','中':'p-mid','低':'p-low'};
+
+  const rows = filtered.map(tc=>`
+    <tr>
+      <td style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-muted)">${tc.id}</td>
+      <td><span style="font-size:10px;padding:1px 7px;border-radius:3px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2);color:#fcd34d;font-family:'DM Mono',monospace;white-space:nowrap">${tc.category}</span></td>
+      <td class="p-name" style="font-size:12px">${tc.title}</td>
+      <td style="font-size:11px;color:var(--text-muted)">${tc.objective}</td>
+      <td style="font-size:11px;color:var(--text-muted)">${tc.preconditions||'—'}</td>
+      <td style="font-size:11px;color:var(--text-dim)">${(tc.steps||[]).map((s,i)=>`${i+1}. ${s}`).join('<br>')}</td>
+      <td style="font-size:11px;color:#6ee7b7">${tc.expectedResult}</td>
+      <td><span class="p-badge ${pm[tc.priority]||'p-low'}">${tc.priority}</span></td>
+      <td style="font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace">${tc.relatedParam||'—'}</td>
+    </tr>`).join('');
+
+  document.getElementById('step5Right').innerHTML = `
+    <div class="output-card" style="padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div>
+          <div style="font-size:14px;font-weight:700">${data.title||'試験仕様書'}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${data.testType} · ${data.systemName||'—'}</div>
+        </div>
+        <div style="font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace">${new Date().toLocaleDateString('ja-JP')}</div>
+      </div>
+      <div class="stats-row" style="margin-bottom:8px">
+        <span class="stat" style="background:rgba(245,158,11,0.1);border-color:rgba(245,158,11,0.2);color:#fcd34d">総試験件数 ${cases.length}件</span>
+        <span class="stat" style="background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.2);color:#fca5a5">高優先 ${cases.filter(c=>c.priority==='高').length}件</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-dim);line-height:1.7">${data.summary||''}</div>
+    </div>
+    <div class="cat-filter">${filterHtml}</div>
+    <div class="param-wrap" style="overflow-x:auto">
+      <table class="param-table" style="min-width:900px">
+        <thead><tr><th>ID</th><th>カテゴリ</th><th>試験項目</th><th>目的</th><th>事前条件</th><th>試験手順</th><th>期待結果</th><th>優先度</th><th>関連P</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="next-step-banner">
+      <div class="next-step-text">🎉 全5ステップ完了！各ステップの成果物をダウンロードしてAPC社への提案デモに使えます。</div>
+    </div>`;
+}
+
+function filterTestCat(cat) { activeTestCat = cat; renderTestSpec(testSpecData); }
+
+function downloadTestSpec() {
+  if (!testSpecData) { alert('先に試験仕様書を生成してください'); return; }
+  const cases = testSpecData.testCases || [];
+  let md = `# ${testSpecData.title}\n\n試験種別: ${testSpecData.testType}\n対象: ${testSpecData.systemName}\n作成日: ${new Date().toLocaleDateString('ja-JP')}\n\n## 概要\n${testSpecData.summary}\n\n## 試験ケース一覧\n\n`;
+  cases.forEach(tc => {
+    md += `### ${tc.id}: ${tc.title}\n**カテゴリ**: ${tc.category} · **優先度**: ${tc.priority}\n**目的**: ${tc.objective}\n**事前条件**: ${tc.preconditions||'—'}\n**手順**:\n`;
+    (tc.steps||[]).forEach((s,i) => { md += `${i+1}. ${s}\n`; });
+    md += `**期待結果**: ${tc.expectedResult}\n**関連パラメータ**: ${tc.relatedParam||'—'}\n\n---\n\n`;
+  });
+  dl(md, `test_spec_${Date.now()}.md`, 'text/markdown');
+}
+
+function exportTestExcel() {
+  if (!testSpecData) return;
+  const cases = testSpecData.testCases || [];
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['試験ID','カテゴリ','試験項目','目的','事前条件','試験手順','期待結果','優先度','関連パラメータ','結果','備考'],
+    ...cases.map(tc=>[tc.id, tc.category, tc.title, tc.objective, tc.preconditions||'', (tc.steps||[]).join('\n'), tc.expectedResult, tc.priority, tc.relatedParam||'','',''])
+  ]);
+  ws['!cols'] = [{wch:8},{wch:16},{wch:24},{wch:24},{wch:18},{wch:36},{wch:28},{wch:8},{wch:10},{wch:8},{wch:14}];
+  XLSX.utils.book_append_sheet(wb, ws, '試験仕様書');
+
+  const cats = [...new Set(cases.map(c=>c.category))];
+  const ws2 = XLSX.utils.aoa_to_sheet([
+    ['カテゴリ','件数','高優先','中優先','低優先'],
+    ...cats.map(c=>{const cp=cases.filter(t=>t.category===c);return[c,cp.length,cp.filter(t=>t.priority==='高').length,cp.filter(t=>t.priority==='中').length,cp.filter(t=>t.priority==='低').length];})
+  ]);
+  ws2['!cols'] = [{wch:20},{wch:8},{wch:8},{wch:8},{wch:8}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'カテゴリ別集計');
+  XLSX.writeFile(wb, `test_spec_${Date.now()}.xlsx`);
+}
+
+function exportCSV() {
+  if (!paramData) { alert('先にパラメータを生成してください'); return; }
+  const p = paramData.parameters || [];
+  const h = ['ID','カテゴリ','パラメータ名','設定値','デフォルト値','説明','優先度','備考'];
+  const csv = [h,...p.map(r=>[r.id,r.category,r.name,r.value,r.defaultValue,r.description,r.priority,r.notes])]
+    .map(r=>r.map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  dl('\uFEFF'+csv, `params_${Date.now()}.csv`, 'text/csv');
+}
+
+function exportExcel() {
+  if (!paramData) return;
+  const p = paramData.parameters || [];
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['ID','カテゴリ','パラメータ名','設定値','デフォルト値','説明','優先度','備考'],
+    ...p.map(r=>[r.id,r.category,r.name,r.value||'',r.defaultValue||'',r.description,r.priority,r.notes||''])
+  ]);
+  ws['!cols'] = [{wch:8},{wch:16},{wch:26},{wch:18},{wch:18},{wch:34},{wch:8},{wch:22}];
+  XLSX.utils.book_append_sheet(wb, ws, 'パラメータ一覧');
+
+  const cats = [...new Set(p.map(r=>r.category))];
+  const ws2 = XLSX.utils.aoa_to_sheet([
+    ['カテゴリ','総件数','高優先','中優先','低優先'],
+    ...cats.map(c=>{const cp=p.filter(r=>r.category===c);return[c,cp.length,cp.filter(r=>r.priority==='高').length,cp.filter(r=>r.priority==='中').length,cp.filter(r=>r.priority==='低').length];})
+  ]);
+  ws2['!cols'] = [{wch:20},{wch:10},{wch:10},{wch:10},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'カテゴリ別サマリー');
+  XLSX.writeFile(wb, `parameter_sheet_${Date.now()}.xlsx`);
+}
+
+// ── Utilities ──
+function showStepLoading(id, text, sub) {
+  document.getElementById(id).innerHTML = `<div class="loading"><div class="spinner"></div><div class="loading-text">${text}</div><div class="loading-sub">${sub}</div></div>`;
+}
+
+function dl(content, filename, type) {
+  const blob = new Blob([content], {type:`${type};charset=utf-8`});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download=filename; a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
